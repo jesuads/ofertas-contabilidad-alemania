@@ -1,0 +1,35 @@
+name: Actualizacion Diaria Ofertas
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # Todos los días a las 07:00 UTC (08:00 CET)
+  workflow_dispatch: # Permite ejecutarlo manualmente cuando quieras
+
+permissions:
+  contents: write # Necesario para que GitHub pueda guardar el Excel actualizado
+
+jobs:
+  run-scraper:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar librerías
+        run: pip install requests beautifulsoup4 pandas openpyxl
+
+      - name: Ejecutar scraper
+        run: python scraper_jobs.py
+
+      - name: Guardar Excel actualizado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ofertas_contabilidad_alemania.xlsx
+          git diff --staged --quiet || git commit -m "Actualización diaria de ofertas"
+          git push
