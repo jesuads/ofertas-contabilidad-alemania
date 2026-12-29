@@ -1,0 +1,50 @@
+name: Daily Accounting Jobs DE
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # Runs daily at 07:00 UTC (08:00 CET)
+  workflow_dispatch: # Allows manual runs anytime
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-jobs-scraper
+  cancel-in-progress: true
+
+jobs:
+  run-scraper:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 pandas openpyxl
+
+      - name: Run scraper
+        run: python scraper_jobs.py
+
+      - name: Upload Excel as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ofertas-contabilidad-alemania
+          path: ofertas_contabilidad_alemania.xlsx
+          if-no-files-found: error
+
+      - name: Publish Excel to data-excel branch
+        run: |
+          cp ofertas_contabilidad_alemania.xlsx /tmp/ofertas_contabilidad_alemania.xlsx
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin
+          git checkout -B data-excel
+          cp /tmp/ofertas_contabilidad_alemania.xlsx ofertas_contabilidad_alemania.xlsx
+          git add -f ofertas_contabilidad_alemania.xlsx
+          git diff --staged --quiet || git commit -m "Daily Excel update"
+          git push -f origin data-excel
